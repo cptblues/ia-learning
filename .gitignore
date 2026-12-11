@@ -1,0 +1,12 @@
+.local/
+home-agent/
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.zip
+__pycache__/
+.venv/
+secrets.yaml
+config.json
