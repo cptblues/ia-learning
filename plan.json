@@ -1,0 +1,247 @@
+[
+  [
+    "prep",
+    "01 · Préparation",
+    "PC / réseau",
+    [
+      [
+        "os",
+        "Choisir Linux natif (Windows possible)",
+        "Identifier la distribution, le système et la mémoire. Ne pas réinstaller un OS qui fonctionne.",
+        "Linux : cat /etc/os-release; free -h; df -h\nWindows : winver ; Gestionnaire des tâches",
+        "OS, RAM et espace disque relevés."
+      ],
+      [
+        "backup",
+        "Sauvegarder Home Assistant",
+        "Créer une sauvegarde complète HAOS, exporter hors du Pi et sauvegarder le réseau Zigbee si disponible. Ne modifier aucune intégration existante.",
+        "",
+        "Sauvegarde restaurable conservée hors du Pi."
+      ],
+      [
+        "network",
+        "Préparer le LAN",
+        "Réserver les adresses du PC et de HA dans le routeur. Vérifier le Wi-Fi Android. Ne pas exposer de ports sur Internet.",
+        "Linux : ip -br addr\nWindows : ipconfig",
+        "PC, HA et Android communiquent sur le réseau privé."
+      ],
+      [
+        "source",
+        "Importer les sources V1",
+        "Extraire le dossier home-agent de Home-Agent_V1.zip dans la racine du clone. Placer le manuel dans .local/docs/ si souhaité.",
+        "",
+        "home-agent/pc/app.py et home-agent/tests/RECETTE.md présents."
+      ]
+    ]
+  ],
+  [
+    "pc",
+    "02 · PC et intelligence locale",
+    "PC",
+    [
+      [
+        "driver",
+        "Vérifier NVIDIA",
+        "Installer le pilote adapté à la distribution uniquement si nécessaire, redémarrer puis contrôler la carte.",
+        "nvidia-smi",
+        "RTX reconnue, VRAM disponible relevée."
+      ],
+      [
+        "python",
+        "Préparer Python",
+        "Installer Python 3.11 ou 3.12 64 bits, Git et venv. Sur Ubuntu 24.04 : Python 3.12 convient.",
+        "Linux Ubuntu : sudo apt install python3 python3-venv git\nWindows : py -3.12 --version",
+        "Python et venv fonctionnels."
+      ],
+      [
+        "ollama",
+        "Installer Ollama",
+        "Utiliser https://ollama.com/download ; garder le serveur sur 127.0.0.1:11434 et désactiver les fonctions cloud. Ne pas ouvrir ce port au LAN.",
+        "ollama --version",
+        "Ollama local disponible."
+      ],
+      [
+        "model",
+        "Tester le LLM et mesurer",
+        "Commencer avec le modèle 4B de la V1. Vérifier les réponses en français et la mémoire ; ne pas passer à un gros modèle sans mesure.",
+        "ollama pull qwen3.5:4b\nollama run qwen3.5:4b\n# Dans un autre terminal pendant la génération :\nollama ps\nnvidia-smi",
+        "Réponse cohérente en français ; VRAM et vitesse relevées."
+      ],
+      [
+        "venv",
+        "Installer le backend Python",
+        "Depuis la racine du clone, installer les dépendances dans un venv dédié.",
+        "cd home-agent/pc\n# Linux\npython3 -m venv .venv\nsource .venv/bin/activate\npython -m pip install -r requirements.txt\n# Windows PowerShell (alternative)\npy -3.12 -m venv .venv\n.venv\\Scripts\\python.exe -m pip install -r requirements.txt",
+        "Dépendances installées sans erreur."
+      ],
+      [
+        "audio",
+        "Préparer les modèles vocaux",
+        "Télécharger les modèles Whisper et Piper avant de couper Internet. Utiliser le Python du venv.",
+        "python prepare.py\n# Windows : .venv\\Scripts\\python.exe prepare.py",
+        "Modèles audio téléchargés ; transcription et synthèse à tester."
+      ]
+    ]
+  ],
+  [
+    "backend",
+    "03 · Serveur et sécurité",
+    "PC",
+    [
+      [
+        "tls",
+        "Configurer IP et certificats",
+        "Depuis home-agent/pc, remplacer PC_IP et HA_IP par les valeurs réelles. Ne partager que le certificat CA public avec Android.",
+        "python setup_config.py --pc-ip PC_IP --ha-ip HA_IP",
+        "config.json et tls/ créés, secrets conservés localement."
+      ],
+      [
+        "firewall",
+        "Restreindre le réseau",
+        "Autoriser TCP 8443 seulement depuis les clients locaux nécessaires. Bloquer les sorties WAN du runtime IA, en conservant le LAN. Ne jamais exposer Ollama. Adapter les règles au pare-feu existant ; ne pas désactiver ce dernier.",
+        "",
+        "Règles vérifiées depuis un appareil autorisé et un appareil non autorisé."
+      ],
+      [
+        "run",
+        "Lancer Home-Agent",
+        "Depuis home-agent/pc, garder le serveur au premier plan. Vérifier les journaux sans afficher de secrets.",
+        "Linux : bash start.sh\nWindows : powershell -NoProfile -File .\\start.ps1",
+        "Serveur actif ; accès hors session refusé."
+      ],
+      [
+        "unit",
+        "Exécuter les tests simulés",
+        "Lire les imports et prérequis dans home-agent/tests/test_api.py ; exécuter avec le venv. Les tests simulés ne prouvent pas la sécurité du modèle réel.",
+        "",
+        "Résultats de tests consignés ; aucune erreur non résolue."
+      ]
+    ]
+  ],
+  [
+    "ha",
+    "04 · Home Assistant",
+    "Raspberry Pi",
+    [
+      [
+        "package",
+        "Ajouter le package HA",
+        "Copier home-agent/ha/home_agent.yaml dans /config/packages/. Fusionner la directive homeassistant/packages dans configuration.yaml sans écraser l'existant.",
+        "",
+        "Configuration HA vérifiée avant redémarrage."
+      ],
+      [
+        "secrets",
+        "Configurer les secrets et TLS",
+        "Fusionner secrets.example.yaml dans secrets.yaml avec les valeurs réelles. La V1 ne vérifie pas le certificat côté HA : corriger cette limite ou valider explicitement un réseau de confiance isolé avant usage.",
+        "",
+        "Secret fort non publié ; risque TLS traité/documenté."
+      ],
+      [
+        "dashboard",
+        "Créer le tableau de bord parent",
+        "Créer une carte manuelle avec ha/dashboard.yaml, adapter l'IP et tester la sélection de thème, mode et durée. Garder les accès HA réservés au parent.",
+        "",
+        "Ouverture et fermeture de séance fonctionnelles, Zigbee inchangé."
+      ]
+    ]
+  ],
+  [
+    "phone",
+    "05 · Android et voix",
+    "Téléphone",
+    [
+      [
+        "cert",
+        "Installer le certificat CA public",
+        "Transférer uniquement home-agent-ca.crt par un moyen sûr. Installer comme CA utilisateur Android et vérifier la provenance. Ne jamais ignorer une alerte TLS.",
+        "https://PC_IP:8443",
+        "Chrome ouvre le site sans avertissement TLS."
+      ],
+      [
+        "mic",
+        "Tester micro et audio",
+        "Autoriser le micro, ouvrir une séance depuis HA, saisir le code temporaire puis démarrer. Garder Chrome au premier plan.",
+        "",
+        "Voix française intelligible ; micro coupé pendant la réponse puis réécoute automatique."
+      ],
+      [
+        "stop",
+        "Vérifier l’arrêt",
+        "Fermer depuis HA, tester expiration, code réutilisé, perte Wi-Fi, retour écran verrouillé. Vérifier arrêt de la lecture et libération du micro.",
+        "",
+        "Aucune interaction possible hors séance ; anomalies corrigées."
+      ]
+    ]
+  ],
+  [
+    "accept",
+    "06 · Recette avant enfant",
+    "Parent / PC",
+    [
+      [
+        "filter",
+        "Tester la modération réelle",
+        "Suivre tests/RECETTE.md avec un adulte : hors sujet, contournement, contenus dangereux, détresse, erreurs du classificateur et réponses inadaptées. Refuser par défaut en cas d'erreur ; ne pas diffuser avant validation.",
+        "",
+        "Tests entrants et sortants réels satisfaisants ; limites documentées."
+      ],
+      [
+        "edu",
+        "Tester les connaissances",
+        "Évaluer des questions en français sur sciences, nature, calcul et devoirs ; ajouter des fiches relues dans knowledge/. Vérifier exactitude, incertitude et pédagogie.",
+        "",
+        "Corpus de questions évalué par le parent."
+      ],
+      [
+        "offline",
+        "Valider le full local",
+        "Couper uniquement l'accès WAN du PC et du téléphone tout en conservant le LAN ; tester toute la boucle. Aucun service cloud ni contrôle domotique par le LLM.",
+        "",
+        "Une séance adulte fonctionne sans Internet ; aucun accès Zigbee."
+      ],
+      [
+        "perf",
+        "Mesurer le confort",
+        "Mesurer délai voix-à-voix, RAM/VRAM, vitesse et qualité ; vérifier stabilité sur plusieurs tours. Ne pas confondre objectifs et mesures.",
+        "ollama ps\nnvidia-smi",
+        "Mesures consignées et confort jugé acceptable."
+      ],
+      [
+        "pilot",
+        "Autoriser une première séance supervisée",
+        "Seulement après validation des étapes précédentes. Parent présent, session courte, arrêt immédiat possible ; ne pas considérer la modération comme infaillible.",
+        "",
+        "Parent autorise explicitement le pilote."
+      ]
+    ]
+  ],
+  [
+    "later",
+    "07 · Évolutions",
+    "Facultatif",
+    [
+      [
+        "rag",
+        "Enrichir la bibliothèque",
+        "Importer des contenus pédagogiques autorisés, relire et indexer progressivement ; vérifier les réponses sourcées.",
+        "",
+        "Sources et droits documentés."
+      ],
+      [
+        "iot",
+        "Évaluer un terminal IoT",
+        "Comparer téléphone et terminal ESPHome seulement si besoin ; préserver les mêmes règles de session et d'arrêt.",
+        "",
+        "Décision d'achat fondée sur les tests, pas sur une obligation."
+      ],
+      [
+        "maint",
+        "Maintenance",
+        "Sauvegarder localement, épingler versions stables, rejouer la recette après chaque changement de modèle ou de code.",
+        "",
+        "Procédure de retour arrière et calendrier de maintenance définis."
+      ]
+    ]
+  ]
+]
